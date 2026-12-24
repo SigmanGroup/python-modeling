@@ -144,7 +144,7 @@ def prune_hotspots(hotspots:list[Hotspot], percentage:int, evaluation_method:str
 def plot_hotspot(hs:Hotspot,
                  test_response_data:Optional[pd.DataFrame] = None, vs_parameters:Optional[pd.DataFrame] = None,
                  subset:str = 'all', hide_training:bool = False,
-                 coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)'):
+                 coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)', low_is_good:bool = False):
     """
     Plot a single, double, or triple threshold by calling the relevant function.
     Plotting style (normal, test, or virtual screen) is determined by the presence of test_response_data and vs_parameters.
@@ -159,18 +159,18 @@ def plot_hotspot(hs:Hotspot,
     :output_label: default 'Yield (%)'
     """
     if(len(hs.thresholds)==1):
-        plot_single_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label)
+        plot_single_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label, low_is_good)
     elif(len(hs.thresholds)==2):
-        plot_double_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label)
+        plot_double_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label, low_is_good)
     elif(len(hs.thresholds)==3):
-        plot_triple_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label)
+        plot_triple_threshold(hs, test_response_data, vs_parameters, subset, hide_training, coloring, gradient_color, output_label, low_is_good)
     else:
         print(f'Unable to plot {len(hs.thresholds)} thresholds')
 
 def plot_single_threshold(hs: Hotspot,
                           test_response_data: Optional[pd.DataFrame] = None, vs_parameters: Optional[pd.DataFrame] = None,
                           subset: str = 'all', hide_training: bool = False,
-                          coloring: str = 'scaled', gradient_color: str = 'Oranges', output_label: str = 'Yield (%)'):
+                          coloring: str = 'scaled', gradient_color: str = 'Oranges', output_label: str = 'Yield (%)', low_is_good: bool = False):
     """
     Plot a single threshold in 2 dimensions
 
@@ -235,7 +235,7 @@ def plot_single_threshold(hs: Hotspot,
     elif(coloring=='binary'):
         mapping_cl = hs.data_df.loc[points_to_plot, 'y_class']
         if(plot_test):
-            test_mapping_cl = [1 if i >= hs.y_cut else 0 for i in test_response_data.iloc[:, 0]]
+            test_mapping_cl = [int(i < hs.y_cut) if low_is_good else int(i >= hs.y_cut) for i in test_response_data.iloc[:, 0]]
     else:
         raise ValueError('Coloring must be either "scaled" or "binary"')
 
@@ -331,7 +331,7 @@ def plot_single_threshold(hs: Hotspot,
 def plot_double_threshold(hs:Hotspot,
                           test_response_data:Optional[pd.DataFrame] = None, vs_parameters:Optional[pd.DataFrame] = None,
                           subset:str = 'all', hide_training:bool = False,
-                          coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)'):
+                          coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)', low_is_good:bool = False):
     """
     Plot a double threshold in 2 dimensions
 
@@ -394,7 +394,7 @@ def plot_double_threshold(hs:Hotspot,
     elif(coloring=='binary'):
         mapping_cl = hs.data_df.loc[points_to_plot, 'y_class']
         if(plot_test):
-            test_mapping_cl = [1 if i >= hs.y_cut else 0 for i in test_response_data.iloc[:, 0]]
+            test_mapping_cl = [int(i < hs.y_cut) if low_is_good else int(i >= hs.y_cut) for i in test_response_data.iloc[:, 0]]
     else:
         raise ValueError('coloring must be either "scaled" or "binary"')
 
@@ -492,7 +492,7 @@ def plot_double_threshold(hs:Hotspot,
 def plot_triple_threshold(hs:Hotspot,
                           test_response_data:Optional[pd.DataFrame] = None, vs_parameters:Optional[pd.DataFrame] = None,
                           subset:str ='all', hide_training:bool = False,
-                          coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)'):
+                          coloring:str = 'scaled', gradient_color:str = 'Oranges', output_label:str = 'Yield (%)', low_is_good:bool = False):
     """
     Plot a triple threshold in 3 dimensions
 
@@ -564,7 +564,7 @@ def plot_triple_threshold(hs:Hotspot,
     elif(coloring=='binary'):
         mapping_cl = hs.data_df.loc[points_to_plot, 'y_class']
         if(plot_test):
-            test_mapping_cl = [1 if i >= hs.y_cut else 0 for i in test_response_data.iloc[:, 0]]
+            test_mapping_cl = [int(i < hs.y_cut) if low_is_good else int(i >= hs.y_cut) for i in test_response_data.iloc[:, 0]]
     else:
         raise ValueError('coloring must be either "scaled" or "binary"')
 
@@ -681,7 +681,7 @@ def plot_triple_threshold(hs:Hotspot,
 def train_test_splits(temp_data_df:pd.DataFrame, split:str, validation_ratio:float, test_ratio:float, feature_names:list[str], response_label:str, class_dict: dict,
                       use_test=False, define_test=False, randomstate:int = 0, subset:list[int] = [], stratified_quantiles:int = 10, verbose:bool = True,
                       defined_training_set:list=[], defined_validation_set:list=[], defined_test_set:list=[],
-                      validation_class: str|None = None, test_class: str|None = None) -> tuple[list[str], list[str], list[str]]:
+                      validation_class: str|None = None, test_class: str|None = None, n_bins: int | None = None) -> tuple[list[str], list[str], list[str]]:
 
     """
     Given the main dataframe and some parameters, return lists of y index values for training, validation, and potentially test sets.
@@ -871,12 +871,11 @@ def train_test_splits(temp_data_df:pd.DataFrame, split:str, validation_ratio:flo
 
         # Plot the distribution of the sets
         plt.figure(figsize=(5, 5))
-        hist, bins = np.histogram(y,bins="auto")
 
         hist_data = [y_train, y_validate, y_test] if use_test else [y_train, y_validate]
         hist_labels = ['y_train', 'y_validate', 'y_test'] if use_test else ['y_train', 'y_validate']
         hist_colors = ['black', "#BE0000", '#008090'] if use_test else ['black', '#BE0000']
-        plt.hist(hist_data, bins, alpha=0.5, stacked=True, label=hist_labels, color=hist_colors)
+        plt.hist(hist_data, bins=int(n_bins) if n_bins is not None else np.histogram_bin_edges(y, bins="auto"), alpha=0.5, stacked=True, label=hist_labels, color=hist_colors)
 
         plt.legend(loc='best')
         plt.xlabel(response_label,fontsize=20)

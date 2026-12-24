@@ -372,8 +372,8 @@ class Hotspot:
 
         # If low_is_good, invert the confusion matrix
         if low_is_good:
-            tp, tn = tn, tp
-            fp, fn = fn, fp
+            tp, fp = fp, tp
+            tn, fn = fn, tn
 
         accuracy = (tp + tn) / (tp + tn + fp + fn)
         precision = tp / (tp + fp)
